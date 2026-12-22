@@ -1,0 +1,9 @@
+-- Runs once, on first boot, as the bootstrap superuser.
+-- Gives the internal service accounts the password the other containers use.
+-- Rendered from 99-roles.sql.tmpl by demo-stack/scripts/bootstrap.mjs.
+ALTER USER supabase_auth_admin    WITH PASSWORD '__POSTGRES_PASSWORD__';
+ALTER USER authenticator          WITH PASSWORD '__POSTGRES_PASSWORD__';
+ALTER USER supabase_admin         WITH PASSWORD '__POSTGRES_PASSWORD__';
+ALTER USER supabase_storage_admin WITH PASSWORD '__POSTGRES_PASSWORD__';
+CREATE SCHEMA IF NOT EXISTS _realtime;
+ALTER SCHEMA _realtime OWNER TO supabase_admin;

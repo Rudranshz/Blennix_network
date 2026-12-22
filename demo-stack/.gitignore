@@ -1,0 +1,8 @@
+.env
+.env.sync
+schema.sql
+data.sql
+init/99-roles.sql
+kong/kong.yml
+_*_tmp.sql
+node_modules

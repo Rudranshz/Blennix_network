@@ -1,0 +1,41 @@
+{
+  "version": "7",
+  "dialect": "postgresql",
+  "entries": [
+    {
+      "idx": 0,
+      "version": "7",
+      "when": 1792143376969,
+      "tag": "0000_create_branch_settings",
+      "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1792477204204,
+      "tag": "0001_revoke_anon_branch_settings",
+      "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1794639213006,
+      "tag": "0002_scope_profile_manager_policies",
+      "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1794640035130,
+      "tag": "0003_create_staff_names_lookup",
+      "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1794663257515,
+      "tag": "0004_tighten_audit_and_settings_policies",
+      "breakpoints": true
+    }
+  ]
+}
