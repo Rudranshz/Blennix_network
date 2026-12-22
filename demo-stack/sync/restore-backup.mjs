@@ -70,7 +70,7 @@ if ((flag("--drop") || flag("--create")) && target === liveDb) {
 const connect = (database) =>
   new pg.Pool({
     host: "localhost",
-    port: Number(env.POSTGRES_PORT || 54322),
+    port: Number(env.POSTGRES_PORT || 15432),
     user: "postgres",
     password: env.POSTGRES_PASSWORD,
     database,

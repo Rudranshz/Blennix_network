@@ -22,7 +22,7 @@ for (const line of readFileSync(join(stack, ".env"), "utf8").split(/\r?\n/)) {
 
 export const pool = new pg.Pool({
   host: "localhost",
-  port: Number(env.POSTGRES_PORT || 54322),
+  port: Number(env.POSTGRES_PORT || 15432),
   user: "postgres",
   password: env.POSTGRES_PASSWORD,
   database: env.POSTGRES_DB || "postgres",

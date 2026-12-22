@@ -331,6 +331,10 @@ if (-not $Resumed) {
   Say "installs quietly goes wrong weeks later, so the files go somewhere safe."
   Write-Host ""
   $Dest = Ask "Install folder" $Dest
+  if ($Dest -match '^(y|yes|n|no)$' -or (-not [System.IO.Path]::IsPathRooted($Dest))) {
+    Warn "'$Dest' is not a full folder path (like C:\blennix). Using C:\blennix instead."
+    $Dest = "C:\blennix"
+  }
   if ($Dest -like "*OneDrive*" -or $Dest -like "*\Documents*" -or $Dest -like "*\Desktop*") {
     Warn "That is a folder Windows syncs. Using C:\blennix instead."
     $Dest = "C:\blennix"

@@ -27,15 +27,32 @@ const { createClient } = await import(
   pathToFileURL(join(stack, "..", "node_modules", "@supabase", "supabase-js", "dist", "index.mjs")).href
 );
 
-const env = {};
-for (const line of readFileSync(join(stack, ".env"), "utf8").split(/\r?\n/)) {
-  const t = line.trim(); if (!t || t.startsWith("#") || !t.includes("=")) continue;
-  const i = t.indexOf("="); env[t.slice(0, i).trim()] = t.slice(i + 1).trim();
-}
+const readEnvFile = (file) => {
+  const out = {};
+  try {
+    for (const line of readFileSync(join(stack, file), "utf8").split(/\r?\n/)) {
+      const t = line.trim(); if (!t || t.startsWith("#") || !t.includes("=")) continue;
+      const i = t.indexOf("="); out[t.slice(0, i).trim()] = t.slice(i + 1).trim().replace(/^"|"$/g, "");
+    }
+  } catch { /* optional file */ }
+  return out;
+};
+const env = readEnvFile(".env");
+const syncEnv = readEnvFile(".env.sync");
 
 const URL_ = process.argv[2] || "http://localhost:8000";
-const EMAIL = "manager@blennix.com";
-const PASSWORD = "demo1234";
+const PASSWORD = syncEnv.LOCAL_PASSWORD || "demo1234";
+const preferredEmail = syncEnv.CLOUD_EMAIL || "manager@blennix.com";
+const userRow = (await query(
+  `SELECT u.email FROM auth.users u
+   JOIN public.user_roles ur ON ur.user_id = u.id
+   WHERE u.email IS NOT NULL AND u.email NOT LIKE '%@local.invalid'
+     AND ur.is_active = true
+   ORDER BY (lower(u.email) = lower($1)) DESC, (u.email = 'demo@blennix.local') DESC
+   LIMIT 1`,
+  [preferredEmail],
+))[0];
+const EMAIL = userRow?.email || preferredEmail;
 
 const fail = (msg) => { console.log(msg); process.exit(1); };
 
@@ -44,9 +61,11 @@ const supabase = createClient(URL_, env.ANON_KEY, {
 });
 
 const { error: authErr } = await supabase.auth.signInWithPassword({ email: EMAIL, password: PASSWORD });
-if (authErr) fail(`could not sign in: ${authErr.message}`);
+if (authErr) fail(`could not sign in (${EMAIL}): ${authErr.message}`);
 
-const branch = (await query(`SELECT branch_id FROM public.orders WHERE branch_id IS NOT NULL LIMIT 1`))[0]?.branch_id;
+const branch =
+  (await query(`SELECT branch_id FROM public.orders WHERE branch_id IS NOT NULL LIMIT 1`))[0]?.branch_id ||
+  (await query(`SELECT id AS branch_id FROM public.branches WHERE is_active = true LIMIT 1`))[0]?.branch_id;
 if (!branch) fail("no branch on the local server to test with");
 
 let got = false;

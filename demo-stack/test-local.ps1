@@ -115,14 +115,29 @@ if ($ip) {
 }
 
 # ---- a real login, end to end ---------------------------------------------
+$syncEmail = $null; $localPw = "demo1234"
+$syncFile = Join-Path $stack ".env.sync"
+if (Test-Path $syncFile) {
+  foreach ($line in (Get-Content $syncFile)) {
+    $t = $line.Trim()
+    if ($t -match '^CLOUD_EMAIL=(.+)$') { $syncEmail = $Matches[1].Trim().Trim('"') }
+    if ($t -match '^LOCAL_PASSWORD=(.+)$') { $localPw = $Matches[1].Trim().Trim('"') }
+  }
+}
+$loginEmail = $null
+if (-not $script:dockerJam) {
+  $loginEmail = DbScalar "select email from auth.users where email is not null and email not like '%@local.invalid' order by (email = 'demo@blennix.local') desc, (lower(email) = lower('$syncEmail')) desc limit 1;"
+}
+if (-not $loginEmail) { $loginEmail = if ($syncEmail) { $syncEmail } else { "demo@blennix.local" } }
+
 $token = $null
 try {
-  $body = '{"email":"demo@blennix.local","password":"demo1234"}'
+  $body = @{ email = $loginEmail; password = $localPw } | ConvertTo-Json -Compress
   $r = Invoke-RestMethod -Method Post -Uri "http://localhost:8000/auth/v1/token?grant_type=password" `
         -Headers @{ apikey = $anon; "Content-Type" = "application/json" } -Body $body -TimeoutSec 15
   $token = $r.access_token
 } catch { }
-Check "staff can sign in" ([bool]$token) $(if ($token) { "demo@blennix.local" } else { "sign-in failed" })
+Check "staff can sign in" ([bool]$token) $(if ($token) { $loginEmail } else { "sign-in failed ($loginEmail)" })
 
 # ---- signed-in read (proves the security rules work) ----------------------
 if ($token) {

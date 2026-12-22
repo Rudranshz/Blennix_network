@@ -120,7 +120,7 @@ if (Test-Path (Join-Path $stack "docker-compose.yml")) {
 
 # ------------------------------------------------------------- this machine
 Grab "10-network.txt"     { ipconfig /all }
-Grab "11-listening.txt"   { netstat -ano | Select-String ":8080|:8000|:54322" }
+Grab "11-listening.txt"   { netstat -ano | Select-String ":8080|:8000|:15432|:54322" }
 Grab "12-firewall.txt"    { Get-NetFirewallRule -DisplayName "Blennix*" | Select-Object DisplayName, Enabled, Direction, Action, Profile | Format-List }
 Grab "13-tasks.txt"       { Get-ScheduledTask | Where-Object { $_.TaskName -like "*Blennix*" } | Select-Object TaskName, State | Format-List }
 Grab "14-netprofile.txt"  { Get-NetConnectionProfile | Select-Object Name, InterfaceAlias, NetworkCategory, IPv4Connectivity | Format-List }

@@ -132,7 +132,7 @@ if (FORCE || !existsSync(stackEnvPath)) {
   const envBody = [
     `POSTGRES_PASSWORD=${pgPassword}`,
     "POSTGRES_DB=postgres",
-    "POSTGRES_PORT=54322",
+    "POSTGRES_PORT=15432",
     `JWT_SECRET=${jwtSecret}`,
     `ANON_KEY=${anonKey}`,
     `SERVICE_ROLE_KEY=${serviceKey}`,

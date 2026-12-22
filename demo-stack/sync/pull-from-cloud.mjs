@@ -13,7 +13,7 @@
  * stays on this machine.
  */
 import { readFileSync, writeFileSync } from "node:fs";
-import { execFileSync } from "node:child_process";
+import { execFileSync, spawnSync } from "node:child_process";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -72,10 +72,16 @@ const TABLES = [
   "branch_settings",
 ];
 
-const sqlLiteral = (v) => {
+const TEXT_ARRAY_COLS = new Set(["user_roles.permissions"]);
+
+const sqlLiteral = (v, table = "", col = "") => {
   if (v === null || v === undefined) return "NULL";
   if (typeof v === "number") return Number.isFinite(v) ? String(v) : "NULL";
   if (typeof v === "boolean") return v ? "true" : "false";
+  if (Array.isArray(v) && TEXT_ARRAY_COLS.has(`${table}.${col}`)) {
+    if (v.length === 0) return "'{}'::text[]";
+    return `ARRAY[${v.map((item) => sqlLiteral(item)).join(", ")}]::text[]`;
+  }
   if (Array.isArray(v) || typeof v === "object") {
     return `'${JSON.stringify(v).replace(/'/g, "''")}'::jsonb`;
   }
@@ -86,17 +92,18 @@ const psql = (sqlText, label) => {
   const file = join(stack, "_sync_tmp.sql");
   writeFileSync(file, sqlText, "utf8");
   execFileSync("docker", ["cp", file, "blennix-demo-db:/tmp/_sync.sql"], { stdio: "pipe" });
-  const out = execFileSync(
+  const res = spawnSync(
     "docker",
     ["compose", "exec", "-T", "db", "psql", "-U", "postgres", "-d", "postgres", "-f", "/tmp/_sync.sql"],
-    { cwd: stack, stdio: "pipe" },
-  ).toString();
-  const errors = out.split("\n").filter((l) => l.startsWith("ERROR"));
+    { cwd: stack, encoding: "utf8" },
+  );
+  const combined = `${res.stdout || ""}\n${res.stderr || ""}`;
+  const errors = combined.split(/\r?\n/).filter((l) => l.includes("ERROR:"));
   if (errors.length) {
     console.log(`   ${label}: ${errors.length} statement(s) failed`);
-    errors.slice(0, 3).forEach((e) => console.log(`     ${e}`));
+    errors.slice(0, 5).forEach((e) => console.log(`     ${e}`));
   }
-  return out;
+  return res.stdout || "";
 };
 
 // ------------------------------------------------------------------- 1. sign in
@@ -198,7 +205,7 @@ for (const table of TABLES) {
   const key = table === "profiles" ? "user_id" : cols.includes("id") ? "id" : cols[0];
   const updates = cols.filter((c) => c !== key).map((c) => `${c} = EXCLUDED.${c}`);
   for (const row of rows) {
-    const values = cols.map((c) => sqlLiteral(row[c])).join(", ");
+    const values = cols.map((c) => sqlLiteral(row[c], table, c)).join(", ");
     parts.push(
       `INSERT INTO public.${table} (${cols.join(", ")}) VALUES (${values})` +
         (updates.length ? ` ON CONFLICT (${key}) DO UPDATE SET ${updates.join(", ")};` : " ON CONFLICT DO NOTHING;"),

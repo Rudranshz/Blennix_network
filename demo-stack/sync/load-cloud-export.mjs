@@ -8,7 +8,7 @@
  *   node sync/load-cloud-export.mjs "C:\\Users\\<you>\\Downloads\\blennix-cloud-export.json"
  */
 import { readFileSync, writeFileSync } from "node:fs";
-import { execFileSync } from "node:child_process";
+import { execFileSync, spawnSync } from "node:child_process";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -48,10 +48,16 @@ const TABLES = [
   "branch_settings",
 ];
 
-const lit = (v) => {
+const TEXT_ARRAY_COLS = new Set(["user_roles.permissions"]);
+
+const lit = (v, table = "", col = "") => {
   if (v === null || v === undefined) return "NULL";
   if (typeof v === "number") return Number.isFinite(v) ? String(v) : "NULL";
   if (typeof v === "boolean") return v ? "true" : "false";
+  if (Array.isArray(v) && TEXT_ARRAY_COLS.has(`${table}.${col}`)) {
+    if (v.length === 0) return "'{}'::text[]";
+    return `ARRAY[${v.map((item) => lit(item)).join(", ")}]::text[]`;
+  }
   if (Array.isArray(v) || typeof v === "object") return `'${JSON.stringify(v).replace(/'/g, "''")}'::jsonb`;
   return `'${String(v).replace(/'/g, "''")}'`;
 };
@@ -60,17 +66,18 @@ const psql = (sqlText, label) => {
   const tmp = join(stack, "_sync_tmp.sql");
   writeFileSync(tmp, sqlText, "utf8");
   execFileSync("docker", ["cp", tmp, "blennix-demo-db:/tmp/_sync.sql"], { stdio: "pipe" });
-  const out = execFileSync(
+  const res = spawnSync(
     "docker",
     ["compose", "exec", "-T", "db", "psql", "-U", "postgres", "-d", "postgres", "-f", "/tmp/_sync.sql"],
-    { cwd: stack, stdio: "pipe" },
-  ).toString();
-  const errs = out.split("\n").filter((l) => l.startsWith("ERROR"));
+    { cwd: stack, encoding: "utf8" },
+  );
+  const combined = `${res.stdout || ""}\n${res.stderr || ""}`;
+  const errs = combined.split(/\r?\n/).filter((l) => l.includes("ERROR:"));
   if (errs.length) {
     console.log(`   ${label}: ${errs.length} statement(s) failed`);
     errs.slice(0, 5).forEach((e) => console.log("     " + e));
   }
-  return out;
+  return res.stdout || "";
 };
 
 console.log("\n1. What the export contains");
@@ -138,7 +145,7 @@ for (const t of TABLES) {
   const sets = cols.filter((c) => c !== key).map((c) => `${c} = EXCLUDED.${c}`);
   for (const row of list) {
     parts.push(
-      `INSERT INTO public.${t} (${cols.join(", ")}) VALUES (${cols.map((c) => lit(row[c])).join(", ")})` +
+      `INSERT INTO public.${t} (${cols.join(", ")}) VALUES (${cols.map((c) => lit(row[c], t, c)).join(", ")})` +
         (sets.length ? ` ON CONFLICT (${key}) DO UPDATE SET ${sets.join(", ")};` : " ON CONFLICT DO NOTHING;"),
     );
     total++;

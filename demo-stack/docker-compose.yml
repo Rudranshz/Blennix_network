@@ -23,7 +23,7 @@ services:
       JWT_SECRET: ${JWT_SECRET}
       JWT_EXP: 3600
     ports:
-      - "54322:5432"
+      - "${POSTGRES_PORT:-15432}:5432"
     volumes:
       - demo-db:/var/lib/postgresql/data
       - ./init/99-roles.sql:/docker-entrypoint-initdb.d/init-scripts/99-roles.sql:ro
